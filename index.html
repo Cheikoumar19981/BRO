@@ -1364,11 +1364,15 @@ async function s2Call(o){let r;try{r=await fetch(S2_API,{method:'POST',body:JSON
 async function s2Pull(){if(!s2On()||!s2Key())return;s2St='sync';
   try{const q=st.s2q||[];for(const it of q.slice()){await s2Call(it);q.shift();st.s2q=q;save()}
     const j=await s2Call({a:'get'});st.s2.days=j.days||{};if(j.fx&&j.fx.length)st.s2.fx=j.fx;if(j.mgr)st.s2mk=j.mgr;if(j.view)st.s2vk=j.view;st.s2role=j.role||'';if(j.r12){try{R12D=j.r12}catch(x){}}st.s2.v=9;s2St='ok '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});save();
-    if(/^#(business|accueil|gerant)?/.test(location.hash||'#'))route()}
+    const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))route();else{const b=$('#s2Sync');if(b)b.innerHTML=s2Badge()}}
   catch(e){s2St=['cle','html','reseau'].includes(e.message)?e.message:'off';const b=$('#s2Sync');if(b)b.innerHTML=s2Badge()}}
 function s2Push(o){if(!s2On()||!s2Key())return;s2Call(o).then(()=>{toast('Enregistré dans le Google Sheet')}).catch(()=>{(st.s2q=st.s2q||[]).push(o);save();toast('Hors ligne : envoi au prochain chargement')})}
 function s2Badge(){if(!s2On())return'';if(!s2Key())return'<span class="tag">Non connecté au Google Sheet : ouvre ton lien propriétaire une fois</span>';return'<span class="tag">'+(s2St.startsWith('ok')?'Synchronisé avec le Google Sheet à '+s2St.slice(3):s2St=='sync'?'Synchronisation…':s2St=='cle'?'Clé refusée par le script du Google Sheet (code 1)':s2St=='html'?'Le script Google demande une connexion : son accès doit être « Tout le monde » (code 2)':s2St=='reseau'?'Pas de réseau ou script Google injoignable (code 3)':s2St=='off'?'Erreur du script Google (code 4)':'')+'</span>'}
-setTimeout(s2Pull,50);addEventListener('focus',()=>{if(s2On()&&Date.now()-(window._s2t||0)>60000){window._s2t=Date.now();s2Pull()}});
+setTimeout(s2Pull,50);
+/* actualisation automatique : à chaque retour sur l'app, et toutes les 60 s tant qu'elle est affichée */
+const s2Tick=(min)=>{if(s2On()&&s2Key()&&!document.hidden&&Date.now()-(window._s2t||0)>min){window._s2t=Date.now();s2Pull()}};
+addEventListener('focus',()=>s2Tick(15000));document.addEventListener('visibilitychange',()=>s2Tick(15000));addEventListener('online',()=>s2Tick(0));
+setInterval(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;s2Tick(55000)},60000);
 
 /* ================= Salles 1 et 2 : rentabilité, retour sur investissement, comparaison ================= */
 // Source salle 1 : fichier « Suivie PLANET GAME (3).xlsx » (feuille Données = recettes jour par jour, Feuil1 = investissements et gestion mensuelle).
