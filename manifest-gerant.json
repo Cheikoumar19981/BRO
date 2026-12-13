@@ -1,0 +1,1 @@
+{"name": "Salle 2 · saisie", "short_name": "Salle 2", "start_url": "gerant.html", "scope": "./", "display": "standalone", "background_color": "#9f1b12", "theme_color": "#2a1a14", "lang": "fr", "icons": [{"src": "icon-gerant-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-gerant-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salle 2 · saisie</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salle 2">
+<meta name="theme-color" content="#2a1a14">
+<link rel="manifest" href="manifest-gerant.json">
+<link rel="apple-touch-icon" href="icon-gerant.png">
+<link rel="icon" href="icon-gerant.png">
+<style>
+:root{--bg:#e9e5dc;--card:#f8f5ef;--pan:#e2dbcd;--ink:#2a1a14;--mut:#665746;--line:#cfc6b4;--red:#9f1b12;--or:#c4572c;--good:#1d7a46;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--ink);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header b{font-size:18px}header span{font-size:13px;opacity:.8}
+main{max-width:560px;margin:auto;padding:16px}
+h1{font-size:26px;line-height:1.15;margin:6px 0 4px}
+h2{font-size:19px;margin:22px 0 8px}
+.sub,.note{color:var(--mut);font-size:14px;margin:4px 0}
+form{background:var(--pan);border-radius:16px;padding:16px;display:grid;gap:14px;margin-top:14px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin:0;background:var(--card)}
+legend{font-weight:700;padding:0 6px}
+label{display:block;font-size:14px;font-weight:600;margin:6px 0 4px}
+input,textarea{font:16px inherit;font-family:inherit;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+textarea{min-height:84px}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-offset:1px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.o{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 44px;gap:8px;margin-top:8px}
+button{font:600 16px inherit;font-family:inherit;min-height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--or);border-color:var(--or);color:#1a0d00;font-size:17px}
+button.x{padding:0;border-radius:10px}
+.tot{font-size:20px;font-weight:700;margin:10px 0 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:10px 4px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+td a{color:var(--red)}
+.st{font-size:13px;padding:2px 10px;border-radius:99px;background:#fff3}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.err{background:#fde8e6;border:1px solid var(--bad);color:var(--bad);border-radius:12px;padding:12px;margin-top:12px}
+@media(max-width:380px){.g3{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header><b>Salle 2 · saisie</b><span class="st" id="st">…</span></header>
+<main>
+<h1>Saisie du jour</h1>
+<p class="sub">Remplis à la fermeture. Si un montant est nul, laisse la case vide. Pour corriger un jour déjà saisi, choisis sa date.</p>
+<div id="noKey" class="err" hidden>Ce lien est incomplet. Demande au propriétaire de te renvoyer ton lien de saisie.</div>
+<form id="f">
+  <div><label for="d">Date</label><input id="d" type="date" required><p class="note" id="dn"></p></div>
+  <fieldset><legend>Recette du jour</legend>
+    <div class="g3"><div><label for="esp">Espèces</label><input id="esp" type="number" min="0" inputmode="numeric"></div><div><label for="mon">Monnaie</label><input id="mon" type="number" min="0" inputmode="numeric"></div><div><label for="wave">Wave</label><input id="wave" type="number" min="0" inputmode="numeric"></div></div>
+    <p class="tot" id="tot">Total : 0 F</p>
+  </fieldset>
+  <fieldset><legend>Dépenses</legend>
+    <label for="cie">CIE (électricité)</label><input id="cie" type="number" min="0" inputmode="numeric">
+    <div id="aut"></div>
+    <button type="button" id="add" style="margin-top:10px">+ Ajouter une dépense</button>
+  </fieldset>
+  <div><label for="rem">Remarque</label><textarea id="rem" placeholder="Ex. coupure d’électricité, manette en panne…"></textarea></div>
+  <button class="go" id="go">Enregistrer la journée</button>
+</form>
+<h2>Derniers jours saisis</h2>
+<table id="last"></table>
+<p class="note" id="q"></p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const API='https://script.google.com/macros/s/AKfycbwwl84Nxm48DkfEl1J8Q5VIDcbyQx5CasCgItmDaGmy855XbXRd8MicTJlxnzcvNwGl8w/exec',J=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const $=s=>document.querySelector(s),nf=new Intl.NumberFormat('fr-FR'),F=n=>nf.format(Math.round(n||0))+' F';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>ds(new Date());
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)},jl=d=>J[pd(d).getDay()]+' '+pd(d).getDate()+'/'+(pd(d).getMonth()+1);
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const m=location.hash.match(/^#k=([\w-]+)/);if(m){ls.set('s2.k',m[1]);history.replaceState(null,'',location.pathname)}
+const K=ls.get('s2.k');let days=ls.get('s2.days')||{},queue=ls.get('s2.q')||[];
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
+const stt=t=>$('#st').textContent=t;
+async function call(o){const r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({k:K},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}});const j=await r.json();if(!j.ok)throw new Error(j.err);return j}
+const row=(n='',v='')=>'<div class="o"><input aria-label="Nom de la dépense" placeholder="Nom (ex. réparation manette)" value="'+esc(n)+'"><input aria-label="Montant" type="number" min="0" inputmode="numeric" placeholder="Montant" value="'+esc(v)+'"><button type="button" class="x" aria-label="Retirer">×</button></div>';
+const sum=()=>$('#tot').textContent='Total : '+F(['esp','mon','wave'].reduce((a,i)=>a+(+$('#'+i).value||0),0));
+function load(d){const r=days[d]||{};$('#d').value=d;['esp','mon','wave','cie'].forEach(k=>$('#'+k).value=r[k]||'');$('#rem').value=r.rem||'';$('#aut').innerHTML=(r.aut||[]).map(o=>row(o.n,o.m)).join('');
+  $('#dn').textContent=J[pd(d).getDay()]+(pd(d).getDay()==1?' : jour de fermeture habituel, tu peux quand même saisir si la salle a ouvert.':'')+(days[d]?' · déjà saisi, tu modifies la saisie.':'');sum()}
+function list(){const k=Object.keys(days).sort().reverse().slice(0,10);$('#last').innerHTML=k.length?k.map(d=>{const r=days[d];return'<tr><td><a href="#" data-d="'+d+'">'+jl(d)+'</a></td><td class="n">'+F((+r.esp||0)+(+r.mon||0)+(+r.wave||0))+'</td></tr>'}).join(''):'<tr><td class="note">Aucune saisie.</td></tr>';
+  $('#q').textContent=queue.length?queue.length+' journée(s) en attente d’envoi : elles partiront dès que le réseau revient.':''}
+async function flush(){while(queue.length){await call(queue[0]);queue.shift();ls.set('s2.q',queue)}}
+async function sync(){if(!K){$('#noKey').hidden=false;stt('lien incomplet');return}stt('connexion…');
+  try{await flush();const j=await call({a:'get'});days=Object.assign({},j.days);ls.set('s2.days',days);stt('connecté');list();if(!document.activeElement||document.activeElement==document.body)load($('#d').value||today())}
+  catch(e){stt(e.message=='cle'?'lien refusé':'hors ligne');if(e.message=='cle')$('#noKey').hidden=false;list()}}
+document.addEventListener('input',e=>{if(['esp','mon','wave'].includes(e.target.id))sum()});
+$('#d').addEventListener('change',e=>load(e.target.value));
+document.addEventListener('click',e=>{const t=e.target;if(t.id=='add'){$('#aut').insertAdjacentHTML('beforeend',row());$('#aut').lastElementChild.querySelector('input').focus()}
+  else if(t.classList.contains('x'))t.parentElement.remove();else if(t.dataset.d){e.preventDefault();load(t.dataset.d);scrollTo({top:0,behavior:'smooth'})}});
+$('#f').addEventListener('submit',async e=>{e.preventDefault();const d=$('#d').value;if(!d)return;
+  const aut=[...$('#aut').children].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim()||'Autre',m:+i[1].value||0}}).filter(o=>o.m>0);
+  const r={esp:+$('#esp').value||0,mon:+$('#mon').value||0,wave:+$('#wave').value||0,cie:+$('#cie').value||0,aut,rem:$('#rem').value.trim()};
+  days[d]=r;ls.set('s2.days',days);const o={a:'put',d,r};$('#go').disabled=true;
+  try{await flush();await call(o);toast('Journée du '+jl(d)+' envoyée ✓');stt('connecté')}
+  catch(x){if(x.message=='cle'){toast('Lien refusé : demande un nouveau lien');}else{queue.push(o);ls.set('s2.q',queue);toast('Pas de réseau : la journée partira plus tard');stt('hors ligne')}}
+  $('#go').disabled=false;list();load(d)});
+load(today());$('#d').max=today();list();sync();
+addEventListener('online',sync);
+}
+</script>
+</body>
+</html>
