@@ -1360,14 +1360,14 @@ const s2Key=()=>{try{return localStorage.getItem('bro.k')||''}catch(e){return''}
 function s2Cap(){const m=location.hash.match(/^#k=([\w-]+)/);if(m){try{localStorage.setItem('bro.k',m[1])}catch(e){}st.s2role=m[1].startsWith('v-')?'viewer':m[1].startsWith('p-')?'owner':st.s2role;save();history.replaceState(null,'',location.pathname+'#business');setTimeout(()=>{route();s2Pull()},0);return true}}
 s2Cap();addEventListener('hashchange',s2Cap);
 let s2St='';
-async function s2Call(o){const r=await fetch(S2_API,{method:'POST',body:JSON.stringify(Object.assign({k:s2Key()},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}});const j=await r.json();if(!j.ok)throw new Error(j.err||'refus');return j}
+async function s2Call(o){let r;try{r=await fetch(S2_API,{method:'POST',body:JSON.stringify(Object.assign({k:s2Key()},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e){throw new Error('reseau')}const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('html')}if(!j.ok)throw new Error(j.err||'refus');return j}
 async function s2Pull(){if(!s2On()||!s2Key())return;s2St='sync';
   try{const q=st.s2q||[];for(const it of q.slice()){await s2Call(it);q.shift();st.s2q=q;save()}
     const j=await s2Call({a:'get'});st.s2.days=j.days||{};if(j.fx&&j.fx.length)st.s2.fx=j.fx;if(j.mgr)st.s2mk=j.mgr;if(j.view)st.s2vk=j.view;st.s2role=j.role||'';if(j.r12){try{R12D=j.r12}catch(x){}}st.s2.v=9;s2St='ok '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});save();
     if(/^#(business|accueil|gerant)?/.test(location.hash||'#'))route()}
-  catch(e){s2St=e.message=='cle'?'cle':'off';const b=$('#s2Sync');if(b)b.innerHTML=s2Badge()}}
+  catch(e){s2St=['cle','html','reseau'].includes(e.message)?e.message:'off';const b=$('#s2Sync');if(b)b.innerHTML=s2Badge()}}
 function s2Push(o){if(!s2On()||!s2Key())return;s2Call(o).then(()=>{toast('Enregistré dans le Google Sheet')}).catch(()=>{(st.s2q=st.s2q||[]).push(o);save();toast('Hors ligne : envoi au prochain chargement')})}
-function s2Badge(){if(!s2On())return'';if(!s2Key())return'<span class="tag">Non connecté au Google Sheet : ouvre ton lien propriétaire une fois</span>';return'<span class="tag">'+(s2St.startsWith('ok')?'Synchronisé avec le Google Sheet à '+s2St.slice(3):s2St=='sync'?'Synchronisation…':s2St=='cle'?'Clé refusée par le Google Sheet':s2St=='off'?'Google Sheet injoignable, données locales affichées':'')+'</span>'}
+function s2Badge(){if(!s2On())return'';if(!s2Key())return'<span class="tag">Non connecté au Google Sheet : ouvre ton lien propriétaire une fois</span>';return'<span class="tag">'+(s2St.startsWith('ok')?'Synchronisé avec le Google Sheet à '+s2St.slice(3):s2St=='sync'?'Synchronisation…':s2St=='cle'?'Clé refusée par le script du Google Sheet (code 1)':s2St=='html'?'Le script Google demande une connexion : son accès doit être « Tout le monde » (code 2)':s2St=='reseau'?'Pas de réseau ou script Google injoignable (code 3)':s2St=='off'?'Erreur du script Google (code 4)':'')+'</span>'}
 setTimeout(s2Pull,50);addEventListener('focus',()=>{if(s2On()&&Date.now()-(window._s2t||0)>60000){window._s2t=Date.now();s2Pull()}});
 
 /* ================= Salles 1 et 2 : rentabilité, retour sur investissement, comparaison ================= */
