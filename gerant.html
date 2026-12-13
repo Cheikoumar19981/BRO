@@ -83,7 +83,8 @@ const m=location.hash.match(/^#k=([\w-]+)/);if(m){ls.set('s2.k',m[1]);history.re
 const K=ls.get('s2.k');let days=ls.get('s2.days')||{},queue=ls.get('s2.q')||[];
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 const stt=t=>$('#st').textContent=t;
-async function call(o){const r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({k:K},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}});const j=await r.json();if(!j.ok)throw new Error(j.err);return j}
+async function call(o){let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({k:K},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e){throw new Error(navigator.onLine===false?'reseau':'acces')}const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('script')}if(!j.ok)throw new Error(j.err||'script');return j}
+const ERR={cle:'lien refusé (code 1)',acces:'script Google fermé au public (code 2)',reseau:'hors ligne (code 3)',script:'erreur du script Google (code 4)'};
 const row=(n='',v='')=>'<div class="o"><input aria-label="Nom de la dépense" placeholder="Nom (ex. réparation manette)" value="'+esc(n)+'"><input aria-label="Montant" type="number" min="0" inputmode="numeric" placeholder="Montant" value="'+esc(v)+'"><button type="button" class="x" aria-label="Retirer">×</button></div>';
 const sum=()=>$('#tot').textContent='Total : '+F(['esp','mon','wave'].reduce((a,i)=>a+(+$('#'+i).value||0),0));
 function load(d){const r=days[d]||{};$('#d').value=d;['esp','mon','wave','cie'].forEach(k=>$('#'+k).value=r[k]||'');$('#rem').value=r.rem||'';$('#aut').innerHTML=(r.aut||[]).map(o=>row(o.n,o.m)).join('');
@@ -93,7 +94,7 @@ function list(){const k=Object.keys(days).sort().reverse().slice(0,10);$('#last'
 async function flush(){while(queue.length){await call(queue[0]);queue.shift();ls.set('s2.q',queue)}}
 async function sync(){if(!K){$('#noKey').hidden=false;stt('lien incomplet');return}stt('connexion…');
   try{await flush();const j=await call({a:'get'});days=Object.assign({},j.days);ls.set('s2.days',days);stt('connecté');list();if(!document.activeElement||document.activeElement==document.body)load($('#d').value||today())}
-  catch(e){stt(e.message=='cle'?'lien refusé':'hors ligne');if(e.message=='cle')$('#noKey').hidden=false;list()}}
+  catch(e){stt(ERR[e.message]||'erreur : '+e.message);if(e.message=='cle')$('#noKey').hidden=false;list()}}
 document.addEventListener('input',e=>{if(['esp','mon','wave'].includes(e.target.id))sum()});
 $('#d').addEventListener('change',e=>load(e.target.value));
 document.addEventListener('click',e=>{const t=e.target;if(t.id=='add'){$('#aut').insertAdjacentHTML('beforeend',row());$('#aut').lastElementChild.querySelector('input').focus()}
@@ -103,7 +104,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();const d=$('#d').v
   const r={esp:+$('#esp').value||0,mon:+$('#mon').value||0,wave:+$('#wave').value||0,cie:+$('#cie').value||0,aut,rem:$('#rem').value.trim()};
   days[d]=r;ls.set('s2.days',days);const o={a:'put',d,r};$('#go').disabled=true;
   try{await flush();await call(o);toast('Journée du '+jl(d)+' envoyée ✓');stt('connecté')}
-  catch(x){if(x.message=='cle'){toast('Lien refusé : demande un nouveau lien');}else{queue.push(o);ls.set('s2.q',queue);toast('Pas de réseau : la journée partira plus tard');stt('hors ligne')}}
+  catch(x){if(x.message=='cle'){toast('Lien refusé : demande un nouveau lien');stt(ERR.cle)}else{queue.push(o);ls.set('s2.q',queue);toast('Journée gardée sur le téléphone, envoi impossible pour l’instant : '+(ERR[x.message]||x.message));stt(ERR[x.message]||x.message)}}
   $('#go').disabled=false;list();load(d)});
 load(today());$('#d').max=today();list();sync();
 addEventListener('online',sync);
