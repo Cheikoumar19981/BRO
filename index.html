@@ -1530,7 +1530,7 @@ const LIP=id=>'https://www.linkedin.com/feed/update/urn:li:activity:'+id+'/';
 const LIS=q=>'https://www.linkedin.com/search/results/content/?keywords='+encodeURIComponent(q)+'&sortBy=%22date_posted%22';
 const LIJ=id=>'https://www.linkedin.com/jobs/view/'+id+'/';
 const CARG=[
- ['neg','Négoce & matières premières · Suisse','Ta cible n°1 : négociants et trading de commodités à Genève, Rolle, Zurich, Nyon.'],
+ ['neg','Négoce & matières premières agricoles','Ta cible n°1 : négociants et trading de commodités en Suisse (Genève, Rolle, Zurich, Nyon), plus l’analyse de marchés agricoles en France.'],
  ['oi','Organisations internationales · agri & commerce','Tirées de ton fichier « Suivi candidatures stages OI » + FIDA, OFAG, MEDEF International.'],
  ['mkt','Trading & marchés · Paris','Desks de marché proches du trading (taux, dérivés, produits structurés).'],
  ['agf','Agri-finance & impact','Financement de l’agriculture.'],
@@ -1544,6 +1544,7 @@ const CAR=[
  {id:'adm-ctp',g:'neg',o:'ADM',p:'Commercial Traineeship Program (2 ans, négoce agri)',dl:'',pr:'Haute',l:'Rolle (VD)',d:'Non précisé',c:'Master/bachelor éco, business ou agri ; fort intérêt pour le trading agri',a:'Bouton Postuler de l’offre LinkedIn',u:LIJ('4497982522'),n:'La plus alignée avec ton objectif : mentor trader, 2 sites européens.'},
  {id:'adm-sup',g:'neg',o:'ADM',p:'Intern Supply & Inventory Planner',dl:'',pr:'Haute',l:'Rolle (VD)',d:'Flexible, 6 à 12 mois',c:'Être inscrit(e) dans une école pendant tout le stage ; alternance possible',a:'Bouton Postuler de l’offre LinkedIn',u:LIJ('4496331800'),n:'Porte d’entrée chez un négociant agri.'},
  {id:'tte-ts',g:'neg',o:'TotalEnergies',p:'Trade Support Analyst Intern',dl:'',pr:'Haute',l:'Genève',d:'Janvier 2027',c:'Environnement trading floor (énergie)',a:'Bouton Postuler de l’offre LinkedIn',u:LIJ('4499283982'),n:'Début proche : à envoyer vite.'},
+ {id:'cerefi',g:'neg',o:'Céréfi',p:'Stage Analyste marché – Matières premières agricoles (grains, engrais, risque de prix)',dl:'',pr:'Haute',l:'Reims (51)',d:'6 mois',c:'Dernière année d’école d’ingénieur agri ou d’école de commerce ; bases en marchés financiers ; Python et IA appréciés',pc:'CV + lettre de motivation',a:'ponset@cerefi.fr',ls:LIS('Céréfi stage Analyste marché matières premières agricoles'),n:'Équipe de 4 : analyse des grains et engrais, publications de marché, stratégies de couverture pour agriculteurs et organismes stockeurs. Colle à ta cible négoce.'},
  {id:'tte-mo',g:'neg',o:'TotalEnergies',p:'Structured Power Middle Office Analyst Intern',dl:'',pr:'Moyenne',l:'Genève',a:'Bouton Postuler de l’offre LinkedIn',u:LIJ('4486150590')},
  {id:'trafi',g:'neg',o:'Trafigura',p:'Geneva Development Graduate Programme (middle office)',dl:'',pr:'Moyenne',l:'Genève',d:'Octobre 2027 (2 ans)',c:'Jeune diplômé(e)',a:'Bouton Postuler de l’offre LinkedIn',u:LIJ('4500720281'),n:'Programme diplômé, pas un stage : à viser pour la sortie d’école.'},
  {id:'holcim',g:'neg',o:'Holcim Trading',p:'Commercial Traineeship (French)',dl:'',pr:'Moyenne',l:'Zurich',a:'Bouton Postuler de l’offre LinkedIn',u:LIJ('4487383356')},
@@ -1625,7 +1626,7 @@ function cRow(o){const s=cS(o),off=o.g=='off';
 function vCar(){
   const f=st.carF||'tout',open=CAR.filter(cOpen),urg=open.filter(o=>{const d=cDays(o);return d!=null&&d<=7}).sort(cSort);
   const sent=CAR.filter(o=>['Envoyée','Entretien','Acceptée'].includes(cS(o))).length,itv=CAR.filter(o=>cS(o)=='Entretien').length,dl31=open.filter(o=>{const d=cDays(o);return d!=null&&d<=16}).length;
-  const head='<div class="hero"><div><h1>Carrière · candidatures</h1><p class="sub">Toutes tes offres (LinkedIn, captures, PDF, fichier OI) classées selon ta priorité : négoce agricole en Suisse d’abord, puis organisations internationales, trading, agri-finance, Afrique et finance. Statut et notes s’enregistrent sur cet appareil.</p></div></div>'
+  const head='<div class="hero"><div><h1>Carrière · candidatures</h1><p class="sub">Toutes tes offres (LinkedIn, captures, PDF, fichier OI) classées selon ta priorité : négoce agricole (Suisse d’abord), puis organisations internationales, trading, agri-finance, Afrique et finance. Statut et notes s’enregistrent sur cet appareil.</p></div></div>'
   +'<div class="kpis">'+kpi(open.length,'offres encore ouvertes')+kpi(urg.length,'dates limites sous 7 jours')+kpi(dl31,'à boucler avant le 31/12')+kpi(sent+(itv?' · '+itv+' entretien'+(itv>1?'s':''):''),'candidatures envoyées')+'</div>';
   const u=urg.length?'<div class="card curg"><h2>À faire en premier</h2>'+urg.map(o=>'<p><b>'+esc(o.o)+'</b> · '+esc(o.p)+' — '+cDL(o)+(o.a?'<br><span class="muted">'+esc(o.a)+'</span>':'')+'</p>').join('')+'</div>':'';
   const chips='<div class="subtabs sm" role="tablist"><button data-carf="tout" aria-selected="'+(f=='tout')+'">Tout</button>'+CARG.map(([k,n])=>'<button data-carf="'+k+'" aria-selected="'+(f==k)+'">'+esc(n.split(' · ')[0])+' ('+CAR.filter(o=>o.g==k).length+')</button>').join('')+'</div>';
