@@ -45,7 +45,7 @@ td a{color:var(--red)}
 @media(max-width:380px){.g3{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
-</head>
+<!--pwa--><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="apple-touch-icon" sizes="180x180" href="icon-gerant.png"><!--/pwa--></head>
 <body>
 <header><b>Salle 2 · saisie</b><span class="st" id="st">…</span></header>
 <main>
@@ -114,5 +114,51 @@ setInterval(()=>{if(queue.length||!document.hidden)sync()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 }
 </script>
-</body>
+<!--pwa--><script>window.BRO_PWA={"v": "20261219164603", "key": "s2.k", "app": "Salle 2"};
+/* BRO' PWA : mise à jour automatique + installation iPhone. Injecté par build_pwa.py. */
+(function(){
+var CFG=window.BRO_PWA||{},V=CFG.v||'',KEY=CFG.key||'bro.k',APP=CFG.app||"BRO'";
+var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function getK(){try{var r=localStorage.getItem(KEY);if(!r)return'';try{var j=JSON.parse(r);return typeof j==='string'?j:r}catch(e){return r}}catch(e){return''}}
+function css(){if(document.getElementById('pwacss'))return;var s=document.createElement('style');s.id='pwacss';s.textContent=
+'.pwab{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99999;background:#160e10;color:#f4ecea;border:1px solid #e23744;border-radius:14px;padding:12px 14px;font:15px/1.45 -apple-system,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:520px;margin:0 auto}'+
+'.pwab b{color:#ff7a45}.pwab button{font:inherit;border:0;border-radius:10px;padding:8px 12px;margin:8px 8px 0 0;background:#e23744;color:#fff;cursor:pointer}.pwab button.x{background:#33232a}'+
+'.pwab input{width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid #33232a;background:#0b0809;color:#f4ecea;margin-top:8px}';document.head.appendChild(s)}
+function box(id,html){css();var o=document.getElementById(id);if(o)o.remove();var d=document.createElement('div');d.id=id;d.className='pwab';d.innerHTML=html;document.body.appendChild(d);return d}
+/* 1. Service worker : réseau d'abord, cache seulement hors ligne */
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+/* 2. Vérification de version */
+var busy=false;
+function check(auto){if(busy||!V)return;busy=true;
+ fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){busy=false;
+  if(!j||!j.v||j.v===V)return;
+  if(auto||document.hidden){location.reload();return}
+  var d=box('pwaup','<b>Nouvelle version de '+APP+'</b> disponible.<br><button data-go>Actualiser maintenant</button>');
+  d.querySelector('[data-go]').onclick=function(){location.reload()};
+  setTimeout(function(){var a=document.activeElement;if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName))location.reload()},20000);
+ }).catch(function(){busy=false})}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)check(true)});
+addEventListener('pageshow',function(e){if(e.persisted)check(true)});
+addEventListener('focus',function(){check(false)});
+setInterval(function(){check(false)},120000);
+setTimeout(function(){check(false)},3000);
+/* 3. App installée sans clé : coller le lien une seule fois (iPhone sépare le stockage de Safari et de l'app) */
+function keyBox(){if(getK()||/#k=/.test(location.hash))return;
+ var d=box('pwakey','<b>Active tes données</b><br>Colle ici ton lien personnel '+APP+' (celui qui contient <b>#k=</b>). À faire une seule fois.<input placeholder="https://…#k=…" autocapitalize="off" autocorrect="off"><button data-ok>Valider</button><button class="x" data-no>Plus tard</button>');
+ d.querySelector('[data-no]').onclick=function(){d.remove()};
+ d.querySelector('[data-ok]').onclick=function(){var v=d.querySelector('input').value.trim(),m=v.match(/k=([\w-]+)/)||v.match(/^([\w-]{10,})$/);
+  if(!m){d.querySelector('input').style.borderColor='#ff6b6b';return}
+  location.hash='k='+m[1];setTimeout(function(){location.reload()},150)};}
+/* 4. Dans Safari sur iPhone : guide d'installation */
+function installBox(){if(standalone||!ios)return;try{if(localStorage.getItem('pwa.hide'))return}catch(e){}
+ var k=getK(),link=location.origin+location.pathname+(k?'#k='+k:'');
+ var d=box('pwainst','<b>Installer '+APP+' sur ton iPhone</b><br>1. '+(k?'Touche « Copier mon lien » (tu le colleras dans l\'app au 1er lancement).<br>2. ':'')+'Touche le bouton Partager <b>⬆︎</b> de Safari (ou ••• puis Partager).<br>'+(k?'3':'2')+'. Choisis « Sur l\'écran d\'accueil », laisse « Ouvrir comme app web » activé, puis « Ajouter ».'+
+  (k?'<br><button data-cp>Copier mon lien</button>':'<br>')+'<button class="x" data-no>Masquer</button>');
+ d.querySelector('[data-no]').onclick=function(){try{localStorage.setItem('pwa.hide','1')}catch(e){}d.remove()};
+ var c=d.querySelector('[data-cp]');if(c)c.onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){c.textContent='Lien copié ✓'},function(){prompt('Copie ce lien :',link)})};}
+function boot(){if(standalone)keyBox();else installBox()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,800)});else setTimeout(boot,800);
+})();
+</script><!--/pwa--></body>
 </html>
