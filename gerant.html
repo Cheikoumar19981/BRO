@@ -57,17 +57,15 @@ td a{color:var(--red)}
   <div><label for="d">Date</label><input id="d" type="date" required><p class="note" id="dn"></p></div>
   <fieldset><legend>Recette du jour</legend>
     <div class="g3"><div><label for="esp">Espèces</label><input id="esp" type="number" min="0" inputmode="numeric"></div><div><label for="mon">Monnaie</label><input id="mon" type="number" min="0" inputmode="numeric"></div><div><label for="wave">Wave</label><input id="wave" type="number" min="0" inputmode="numeric"></div></div>
+    <div class="g2" style="margin-top:8px"><div><label for="vr">Dont casque virtuel</label><input id="vr" type="number" min="0" inputmode="numeric" aria-describedby="jxn"></div><div><label for="vol">Dont volant</label><input id="vol" type="number" min="0" inputmode="numeric" aria-describedby="jxn"></div></div>
+    <p class="note" id="jxn">Déjà compris dans la recette ci-dessus : ils ne s’ajoutent pas au total. Si personne n’y a joué, mets 0.</p>
     <p class="tot" id="tot">Total : 0 F</p>
+    <p class="note" id="jx" role="status"></p>
   </fieldset>
   <fieldset><legend>Dépenses</legend>
     <label for="cie">CIE (électricité)</label><input id="cie" type="number" min="0" inputmode="numeric">
     <div id="aut"></div>
     <button type="button" id="add" style="margin-top:10px">+ Ajouter une dépense</button>
-  </fieldset>
-  <fieldset><legend>Casque virtuel et volant</legend>
-    <p class="note" style="margin-top:0">Dans la recette du jour, combien vient de ces deux jeux ? Ces montants sont déjà compris dans la recette, ils ne s’y ajoutent pas. Si personne n’y a joué, mets 0.</p>
-    <div class="g2"><div><label for="vr">Casque virtuel</label><input id="vr" type="number" min="0" inputmode="numeric"></div><div><label for="vol">Volant</label><input id="vol" type="number" min="0" inputmode="numeric"></div></div>
-    <p class="note" id="jx" role="status"></p>
   </fieldset>
   <div><label for="rem">Remarque</label><textarea id="rem" placeholder="Ex. coupure d’électricité, manette en panne…"></textarea></div>
   <button class="go" id="go">Enregistrer la journée</button>
@@ -131,7 +129,7 @@ setInterval(()=>{if(queue.length||!document.hidden)sync()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 }
 </script>
-<!--pwa--><script>window.BRO_PWA={"v": "20261222134232", "key": "s2.k", "app": "Salle 2"};
+<!--pwa--><script>window.BRO_PWA={"v": "20261222135054", "key": "s2.k", "app": "Salle 2"};
 /* BRO' PWA : mise à jour automatique + installation iPhone. Injecté par build_pwa.py. */
 (function(){
 var CFG=window.BRO_PWA||{},V=CFG.v||'',KEY=CFG.key||'bro.k',APP=CFG.app||"BRO'";
