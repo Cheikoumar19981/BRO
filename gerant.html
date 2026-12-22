@@ -57,8 +57,8 @@ td a{color:var(--red)}
   <div><label for="d">Date</label><input id="d" type="date" required><p class="note" id="dn"></p></div>
   <fieldset><legend>Recette du jour</legend>
     <div class="g3"><div><label for="esp">Espèces</label><input id="esp" type="number" min="0" inputmode="numeric"></div><div><label for="mon">Monnaie</label><input id="mon" type="number" min="0" inputmode="numeric"></div><div><label for="wave">Wave</label><input id="wave" type="number" min="0" inputmode="numeric"></div></div>
-    <div class="g2" style="margin-top:8px"><div><label for="vr">Dont casque virtuel</label><input id="vr" type="number" min="0" inputmode="numeric" aria-describedby="jxn"></div><div><label for="vol">Dont volant</label><input id="vol" type="number" min="0" inputmode="numeric" aria-describedby="jxn"></div></div>
-    <p class="note" id="jxn">Déjà compris dans la recette ci-dessus : ils ne s’ajoutent pas au total. Si personne n’y a joué, mets 0.</p>
+    <div class="g2" style="margin-top:8px"><div><label for="vr"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-5px;margin-right:6px"><path d="M5 8h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3.2a2 2 0 0 1-1.6-.8l-1-1.4a1.5 1.5 0 0 0-2.4 0l-1 1.4a2 2 0 0 1-1.6.8H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z"/><path d="M6 8c0-2.5 2.5-4 6-4s6 1.5 6 4"/><path d="M7 11.5h2M15 11.5h2"/></svg>Casque virtuel</label><input id="vr" type="number" min="0" inputmode="numeric" aria-describedby="jxn"></div><div><label for="vol"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-5px;margin-right:6px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M3.3 10.5c2.5-.6 4.500-.7 6.600.3M20.700 10.500c-2.500-.6-4.500-.7-6.600.3M12 14.200V21"/></svg>Volant</label><input id="vol" type="number" min="0" inputmode="numeric" aria-describedby="jxn"></div></div>
+    <p class="note" id="jxn">Déjà compris dans la recette ci-dessus : ils ne s’ajoutent pas au total. Si personne n’y a joué, laisse vide : ça compte 0.</p>
     <p class="tot" id="tot">Total : 0 F</p>
     <p class="note" id="jx" role="status"></p>
   </fieldset>
@@ -117,7 +117,8 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();const d=$('#d').v
   if(!jxMsg()){toast('Casque + volant dépassent la recette du jour');$('#vr').focus();return}
   const aut=[...$('#aut').children].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim()||'Autre',m:+i[1].value||0}}).filter(o=>o.m>0);
   const r={esp:+$('#esp').value||0,mon:+$('#mon').value||0,wave:+$('#wave').value||0,cie:+$('#cie').value||0,aut,rem:$('#rem').value.trim()};
-  if($('#vr').value!==''||$('#vol').value!==''){r.vr=+$('#vr').value||0;r.vol=+$('#vol').value||0}
+  /* case vide = 0 ; une journée d'avant ces cases, corrigée sans les remplir, reste hors du calcul des parts */
+  if($('#vr').value!==''||$('#vol').value!==''||((r.esp+r.mon+r.wave)>0&&(!days[d]||jxHas(days[d])))){r.vr=+$('#vr').value||0;r.vol=+$('#vol').value||0}
   days[d]=r;ls.set('s2.days',days);const o={a:'put',d,r:jxEnc(r)};$('#go').disabled=true;
   try{await flush();await call(o);toast('Journée du '+jl(d)+' envoyée ✓');stt('connecté')}
   catch(x){if(x.message=='cle'){toast('Lien refusé : demande un nouveau lien');stt(ERR.cle)}else{queue.push(o);ls.set('s2.q',queue);toast('Journée gardée sur le téléphone, envoi impossible pour l’instant : '+(ERR[x.message]||x.message));stt(ERR[x.message]||x.message)}}
@@ -129,7 +130,7 @@ setInterval(()=>{if(queue.length||!document.hidden)sync()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 }
 </script>
-<!--pwa--><script>window.BRO_PWA={"v": "20261222135054", "key": "s2.k", "app": "Salle 2"};
+<!--pwa--><script>window.BRO_PWA={"v": "20261222135812", "key": "s2.k", "app": "Salle 2"};
 /* BRO' PWA : mise à jour automatique + installation iPhone. Injecté par build_pwa.py. */
 (function(){
 var CFG=window.BRO_PWA||{},V=CFG.v||'',KEY=CFG.key||'bro.k',APP=CFG.app||"BRO'";
