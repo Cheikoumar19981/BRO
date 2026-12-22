@@ -1233,6 +1233,14 @@ if((st.s2.v||1)<5){const S=s2Seed(),N=S.days;for(const k in st.s2.days)if(st.s2.
 const JF=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 const wd=d=>pd(d).getDay();
 const s2Rec=r=>(+r.esp||0)+(+r.mon||0)+(+r.wave||0);
+/* Parts casque virtuel (vr) et volant (vol) : comprises dans la recette, jamais ajoutées. Elles voyagent en tête de la
+   remarque, « [Casque virtuel : 3000 F · Volant : 2000 F] … », pour rester lisibles dans le Google Sheet sans toucher à son script.
+   Champs absents = journée sans répartition. Même code dans gerant.html et src/s2.js. */
+const jxRe=/^\s*\[\s*casque[^:\d\]]*:?\s*([\d\s]*)F?\s*[·,;|-]\s*volant[^:\d\]]*:?\s*([\d\s]*)F?\s*\]\s*/i;
+const jxNum=x=>+String(x).replace(/\s/g,'')||0;
+const jxHas=r=>!!r&&(r.vr!=null||r.vol!=null);
+const jxDec=r=>{const m=String(r.rem||'').match(jxRe);if(m){r.vr=jxNum(m[1]);r.vol=jxNum(m[2]);r.rem=r.rem.slice(m[0].length)}return r};
+const jxEnc=r=>{const o=Object.assign({},r);delete o.vr;delete o.vol;if(jxHas(r))o.rem=('[Casque virtuel : '+(+r.vr||0)+' F · Volant : '+(+r.vol||0)+' F] '+(r.rem||'')).trim();return o};
 const s2FxAt=m=>{const L=st.s2.fx.filter(f=>f.from<=m).sort((a,b)=>a.from.localeCompare(b.from));return(L.pop()||st.s2.fx[0]).items};
 const s2FxTot=m=>s2FxAt(m).reduce((a,i)=>a+(+i.m||0),0);
 // une dépense « autre » qui porte le nom d'une charge fixe = paiement de cette charge : elle n'est pas comptée deux fois
@@ -1254,6 +1262,16 @@ function s2All(){
     return{m,R,has,rec,cie,aut:v-cie,var:v,fx,res:rec-v-fx,n:R.length,avg:R.length?rec/R.length:0,miss,best,od:Math.max(openDays(m),R.length)};
   });
   return{rows,months};
+}
+/* casque virtuel et volant : part dans la recette, calculée seulement sur les journées où la répartition est renseignée */
+function s2Jx(R){const L=R.filter(x=>jxHas(x.r)),sum=f=>L.reduce((a,x)=>a+f(x),0),rec=sum(x=>x.rec),vr=sum(x=>+x.r.vr||0),vol=sum(x=>+x.r.vol||0);return{n:L.length,tot:R.length,rec,vr,vol,oth:Math.max(0,rec-vr-vol),pv:rec?vr/rec:0,pw:rec?vol/rec:0}}
+function s2JxCard(a){
+  const j=s2Jx(a.R),h='<div class="card"><h2>Casque virtuel et volant dans la recette</h2>';
+  if(!j.n)return h+'<p class="muted">Pas encore de journée avec cette répartition. Elle apparaîtra ici dès que la gérante remplira la partie « Casque virtuel et volant » de sa saisie.</p></div>';
+  const row=(n,x,c)=>'<tr'+(c?' class="tot"':'')+'><td>'+n+'</td><td class="n">'+x.n+' / '+x.tot+'</td><td class="n">'+F(x.rec)+'</td><td class="n">'+F(x.vr)+'</td><td class="n">'+pct(x.pv)+'</td><td class="n">'+F(x.vol)+'</td><td class="n">'+pct(x.pw)+'</td><td class="n">'+F(x.oth)+'</td></tr>';
+  return h+donut([['Casque virtuel',j.vr,PAL[0]],['Volant',j.vol,PAL[2]],['Autres jeux',j.oth,PAL[3]]].map(([n,v,c])=>[n,v,c,F(v)+' · '+pct(j.rec?v/j.rec:0)]),kF(j.rec)+'F','jours répartis')
+  +'<div class="scroll" style="margin-top:12px"><table class="s2t"><thead><tr><th>Mois</th><th class="n">Jours répartis</th><th class="n">Recette de ces jours</th><th class="n">Casque</th><th class="n">Part</th><th class="n">Volant</th><th class="n">Part</th><th class="n">Autres jeux</th></tr></thead><tbody>'
+  +a.M.map(m=>[m,s2Jx(m.R)]).filter(x=>x[1].n).map(([m,x])=>row(mLab(m.m),x)).join('')+row('Total',j,1)+'</tbody></table></div><p class="note">Les parts sont calculées seulement sur les journées où la gérante a rempli cette partie. Ces montants sont déjà dans la recette, ils ne s’y ajoutent pas.</p></div>';
 }
 function weekKey(d){const x=pd(d),k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ds(x)} // lundi de la semaine
 function s2Analyse(){
@@ -1319,7 +1337,7 @@ function vS2(){
   const pend=M.filter(m=>!m.has).map(m=>mLab(m.m));
   const proj=a.p7*a.od-a.varDay*a.od-a.fxM;
   const head='<div class="hero"><div><h1>Salle 2 : '+(a.res>=0?'bénéficiaire de ':'déficit de ')+F(Math.abs(a.res))+' depuis l’ouverture</h1><p class="sub">Recettes saisies moins dépenses du jour et charges fixes mensuelles. Montants en FCFA. '+(pend.length?'En attente des données : '+pend.join(', ')+'.':'')+'</p></div><div class="row ed"><button class="pri" id="s2Link">Copier le lien gérant</button>'+(s2On()&&st.s2vk?'<button id="s2View">Copier le lien collaborateurs</button>':'')+'<a href="#gerant" class="btn s2a">Ouvrir la saisie</a></div></div>';
-  const k='<div class="kpis">'+kpi(F(a.rec),'Recettes depuis l’ouverture',a.R.length+' jours saisis')+kpi(F(a.vr),'Dépenses du jour','CIE '+F(a.cie)+' · autres '+F(a.vr-a.cie))+kpi(F(a.fx),'Charges fixes',a.M.length+' mois à '+F(a.fxM)+(a.M.some(m=>m.m==today().slice(0,7))?', mois en cours au prorata':''))+kpi(sgn(a.res),'Résultat net',a.res>=0?'bénéfice':'déficit, après charges fixes')+kpi(F(a.avg),'Recette moyenne par jour ouvert')+kpi(F(a.seuil),'Seuil de rentabilité par jour','charges fixes ÷ '+a.od+' jours + dépenses du jour moyennes')+'</div>';
+  const k='<div class="kpis">'+kpi(F(a.rec),'Recettes depuis l’ouverture',a.R.length+' jours saisis')+kpi(F(a.vr),'Dépenses du jour','CIE '+F(a.cie)+' · autres '+F(a.vr-a.cie))+kpi(F(a.fx),'Charges fixes',a.M.length+' mois à '+F(a.fxM)+(a.M.some(m=>m.m==today().slice(0,7))?', mois en cours au prorata':''))+kpi(sgn(a.res),'Résultat net',a.res>=0?'bénéfice':'déficit, après charges fixes')+kpi(F(a.avg),'Recette moyenne par jour ouvert')+kpi(F(a.seuil),'Seuil de rentabilité par jour','charges fixes ÷ '+a.od+' jours + dépenses du jour moyennes')+(j=>kpi(j.n?pct(j.pv):'–','Part du casque virtuel',j.n?F(j.vr)+' sur '+j.n+' jour'+(j.n>1?'s':'')+' réparti'+(j.n>1?'s':''):'en attente des saisies')+kpi(j.n?pct(j.pw):'–','Part du volant',j.n?F(j.vol)+' sur '+j.n+' jour'+(j.n>1?'s':'')+' réparti'+(j.n>1?'s':''):'en attente des saisies'))(s2Jx(a.R))+'</div>';
   const decide='<div class="card tint"><h2>Pour décider</h2><ul class="s2l">'
     +'<li>Au rythme des 7 derniers jours ouverts ('+F(a.p7)+' par jour), un mois complet de '+a.od+' jours donnerait '+F(a.p7*a.od)+' de recettes et un résultat de <b class="'+(proj>=0?'up':'down')+'">'+sgn(proj)+'</b>.</li>'
     +'<li>Pour couvrir les charges, il faut en moyenne '+F(a.seuil)+' par jour ouvert, soit '+F(a.seuil*6)+' par semaine de 6 jours.</li>'
@@ -1338,15 +1356,15 @@ function vS2(){
   const mtabs='<div class="subtabs sm">'+M.map(m=>'<button data-s2m="'+m.m+'" aria-selected="'+(m.m==sel.m)+'">'+mLab(m.m)+(m.has?'':' · en attente')+'</button>').join('')+'</div>';
   const det=sel.has?'<div class="g2"><div class="card"><h2>Calendrier, '+mLab(sel.m)+'</h2>'+s2Cal(sel,a.seuil)+'<p class="note">Vert : au-dessus du seuil. Orange : en dessous. Gris hachuré : jour ouvert sans saisie. « ! » : le gérant a laissé une remarque.</p></div>'
     +'<div class="card"><h2>Synthèse, '+mLab(sel.m)+'</h2><table class="s2t"><tr><td>Recettes</td><td class="n">'+F(sel.rec)+'</td></tr><tr><td>Dépenses CIE</td><td class="n">−'+F(sel.cie)+'</td></tr><tr><td>Autres dépenses</td><td class="n">−'+F(sel.aut)+'</td></tr><tr><td>Charges fixes</td><td class="n">−'+F(sel.fx)+'</td></tr><tr class="tot"><td>Résultat du mois</td><td class="n '+(sel.res>=0?'up':'down')+'">'+sgn(sel.res)+'</td></tr><tr><td>Jours saisis</td><td class="n">'+sel.n+' sur '+sel.od+' jours d’ouverture</td></tr><tr><td>Moyenne par jour</td><td class="n">'+F(sel.avg)+'</td></tr></table></div></div>'
-    +'<div class="card"><h2>Recettes journalières, '+mLab(sel.m)+'</h2><div class="scroll"><table class="s2t"><thead><tr><th>Jour</th><th class="n">Espèces</th><th class="n">Monnaie</th><th class="n">Wave</th><th class="n">Recette</th><th class="n">CIE</th><th>Autres dépenses</th><th class="n">Net du jour</th><th>Remarque</th><th class="ed"></th></tr></thead><tbody>'
-    +sel.R.map(x=>'<tr><td>'+jLab(x.d)+'</td><td class="n">'+F(x.r.esp||0)+'</td><td class="n">'+F(x.r.mon||0)+'</td><td class="n">'+F(x.r.wave||0)+'</td><td class="n"><b>'+F(x.rec)+'</b></td><td class="n">'+(x.r.cie?'−'+F(x.r.cie):'')+'</td><td>'+x.r.aut.map(o=>esc(o.n)+' −'+F(o.m)+(s2IsFix(o.n,x.m)?' <span class="tag">charge fixe</span>':'')).join('<br>')+'</td><td class="n '+(x.net>=0?'up':'down')+'">'+sgn(x.net)+'</td><td>'+esc(x.r.rem||'')+(x.r.src=='gérant'?' <span class="tag">gérant</span>':'')+'</td><td class="ed"><a class="btn sm" href="#gerant/'+x.d+'">Modifier</a></td></tr>').join('')
-    +'<tr class="tot"><td>Total</td><td class="n">'+F(sel.R.reduce((s,x)=>s+(+x.r.esp||0),0))+'</td><td class="n">'+F(sel.R.reduce((s,x)=>s+(+x.r.mon||0),0))+'</td><td class="n">'+F(sel.R.reduce((s,x)=>s+(+x.r.wave||0),0))+'</td><td class="n"><b>'+F(sel.rec)+'</b></td><td class="n">−'+F(sel.cie)+'</td><td>−'+F(sel.aut)+'</td><td class="n">'+sgn(sel.rec-sel.var)+'</td><td></td><td class="ed"></td></tr></tbody></table></div></div>'
+    +'<div class="card"><h2>Recettes journalières, '+mLab(sel.m)+'</h2><div class="scroll"><table class="s2t"><thead><tr><th>Jour</th><th class="n">Espèces</th><th class="n">Monnaie</th><th class="n">Wave</th><th class="n">Recette</th><th class="n">dont casque</th><th class="n">dont volant</th><th class="n">CIE</th><th>Autres dépenses</th><th class="n">Net du jour</th><th>Remarque</th><th class="ed"></th></tr></thead><tbody>'
+    +sel.R.map(x=>'<tr><td>'+jLab(x.d)+'</td><td class="n">'+F(x.r.esp||0)+'</td><td class="n">'+F(x.r.mon||0)+'</td><td class="n">'+F(x.r.wave||0)+'</td><td class="n"><b>'+F(x.rec)+'</b></td>'+[x.r.vr,x.r.vol].map(v=>'<td class="n">'+(jxHas(x.r)?F(v||0)+(x.rec?' <small class="muted">'+pct((v||0)/x.rec)+'</small>':''):'<span class="muted">–</span>')+'</td>').join('')+'<td class="n">'+(x.r.cie?'−'+F(x.r.cie):'')+'</td><td>'+x.r.aut.map(o=>esc(o.n)+' −'+F(o.m)+(s2IsFix(o.n,x.m)?' <span class="tag">charge fixe</span>':'')).join('<br>')+'</td><td class="n '+(x.net>=0?'up':'down')+'">'+sgn(x.net)+'</td><td>'+esc(x.r.rem||'')+(x.r.src=='gérant'?' <span class="tag">gérant</span>':'')+'</td><td class="ed"><a class="btn sm" href="#gerant/'+x.d+'">Modifier</a></td></tr>').join('')
+    +'<tr class="tot"><td>Total</td><td class="n">'+F(sel.R.reduce((s,x)=>s+(+x.r.esp||0),0))+'</td><td class="n">'+F(sel.R.reduce((s,x)=>s+(+x.r.mon||0),0))+'</td><td class="n">'+F(sel.R.reduce((s,x)=>s+(+x.r.wave||0),0))+'</td><td class="n"><b>'+F(sel.rec)+'</b></td>'+(j=>[j.vr,j.vol].map(v=>'<td class="n">'+(j.n?F(v):'–')+'</td>').join(''))(s2Jx(sel.R))+'<td class="n">−'+F(sel.cie)+'</td><td>−'+F(sel.aut)+'</td><td class="n">'+sgn(sel.rec-sel.var)+'</td><td></td><td class="ed"></td></tr></tbody></table></div></div>'
     :'<div class="card"><h2>'+mLab(sel.m)+'</h2><p class="muted">Pas encore de recettes saisies pour ce mois. '+(sel.m=='2026-10'?'Les données d’octobre arrivent bientôt.':'Le gérant peut les saisir avec son lien.')+'</p></div>';
   const fxI=s2FxAt(today().slice(0,7));
   const fxc='<div class="card ed"><h2>Charges fixes mensuelles</h2><form id="s2FxF"><div id="s2FxL">'+fxI.map(i=>'<div class="s2o"><input aria-label="Charge" value="'+esc(i.n)+'"><input aria-label="Montant" type="number" min="0" inputmode="numeric" value="'+i.m+'"><button type="button" class="sm" data-s2del="1" aria-label="Retirer">×</button></div>').join('')+'</div><div class="row" style="margin-top:8px"><button type="button" class="sm" data-s2addfx="1">+ Ajouter une charge</button><label class="muted" for="s2FxM">à partir de</label><input id="s2FxM" type="month" value="'+today().slice(0,7)+'" style="width:auto"><button class="pri">Enregistrer</button></div></form><p class="note">Un changement s’applique à partir du mois choisi, les mois passés gardent leurs montants. Total actuel : '+F(a.fxM)+' par mois.</p></div>';
   const rem=a.R.filter(x=>x.r.rem);
   const remc='<div class="card"><h2>Remarques du gérant</h2>'+(rem.length?'<ul class="s2l">'+rem.slice().reverse().map(x=>'<li><b>'+jLab(x.d)+'</b> : '+esc(x.r.rem)+'</li>').join('')+'</ul>':'<p class="muted">Aucune remarque.</p>')+'</div>';
-  return head+'<p id="s2Sync">'+s2Badge()+'</p>'+k+decide+pf+chart+mt+wk+tb+'<h2 style="margin-top:8px">Détail par mois</h2>'+mtabs+det+'<div class="g2">'+remc+fxc+'</div>'
+  return head+'<p id="s2Sync">'+s2Badge()+'</p>'+k+decide+pf+chart+s2JxCard(a)+mt+wk+tb+'<h2 style="margin-top:8px">Détail par mois</h2>'+mtabs+det+'<div class="g2">'+remc+fxc+'</div>'
    +'<div class="card ed"><h2>Lien gérant</h2><p class="muted">'+(s2On()?'Le lien ouvre une page à part qui ne contient que le formulaire de saisie. Chaque journée enregistrée arrive dans le Google Sheet, puis ici.':'Le lien ouvre uniquement le formulaire de saisie, sans les autres onglets. Dans cette version, la saisie reste enregistrée dans le téléphone où elle est faite.')+'</p><div class="row"><button id="s2Exp">Copier les données salle 2</button><button id="s2Imp">Coller des données reçues du gérant</button></div><textarea id="s2In" rows="3" placeholder="Colle ici le texte envoyé par le gérant, puis clique sur « Coller des données »" style="width:100%;margin-top:8px"></textarea></div>';
 }
 /* ---- formulaire du gérant ---- */
@@ -1359,6 +1377,7 @@ function vGerant(){
   +'<div><label for="gD">Date</label><input id="gD" type="date" value="'+d+'" max="'+today()+'" required><p class="note" id="gDn">'+JF[wd(d)]+(cl?' : jour de fermeture habituel, tu peux quand même saisir si la salle a ouvert.':'')+(st.s2.days[d]?' · déjà saisi, tu modifies la saisie.':'')+'</p></div>'
   +'<fieldset class="s2fs"><legend>Recette du jour</legend><div class="form"><div><label for="gE">Espèces</label><input id="gE" type="number" min="0" inputmode="numeric" value="'+v(r.esp)+'"></div><div><label for="gM">Monnaie</label><input id="gM" type="number" min="0" inputmode="numeric" value="'+v(r.mon)+'"></div><div><label for="gW">Wave</label><input id="gW" type="number" min="0" inputmode="numeric" value="'+v(r.wave)+'"></div></div><p class="big" id="gTot" style="font-size:20px;margin-top:10px">Total : '+F(s2Rec(r))+'</p></fieldset>'
   +'<fieldset class="s2fs"><legend>Dépenses</legend><div><label for="gC">CIE (électricité)</label><input id="gC" type="number" min="0" inputmode="numeric" value="'+v(r.cie)+'"></div><div id="gAut">'+r.aut.map(o=>s2Row(o.n,o.m)).join('')+'</div><button type="button" class="sm" data-s2add="1" style="margin-top:8px">+ Ajouter une dépense</button></fieldset>'
+  +'<fieldset class="s2fs"><legend>Casque virtuel et volant</legend><p class="note" style="margin-top:0">Dans la recette du jour, combien vient de ces deux jeux ? Ces montants sont déjà compris dans la recette, ils ne s’y ajoutent pas. Si personne n’y a joué, mets 0.</p><div class="form"><div><label for="gV">Casque virtuel</label><input id="gV" type="number" min="0" inputmode="numeric" value="'+(r.vr??'')+'"></div><div><label for="gL">Volant</label><input id="gL" type="number" min="0" inputmode="numeric" value="'+(r.vol??'')+'"></div></div><p class="note" id="gJx" role="status"></p></fieldset>'
   +'<div><label for="gR">Remarque</label><textarea id="gR" rows="3" placeholder="Ex. coupure d’électricité, manette en panne, client régulier absent…" style="width:100%">'+esc(r.rem||'')+'</textarea></div>'
   +'<button class="acc">Enregistrer la journée</button></form>'
   +'<h2>Derniers jours saisis</h2>'+(mine.length?'<table class="s2t">'+mine.map(k=>'<tr><td><a href="#gerant/'+k+'">'+jLab(k)+'</a></td><td class="n">'+F(s2Rec(st.s2.days[k]))+'</td></tr>').join('')+'</table>':'<p class="muted">Aucune saisie.</p>')
@@ -1377,14 +1396,17 @@ document.addEventListener('click',e=>{
   if(b.id=='s2Exp'){const t='BRO-S2:'+JSON.stringify(st.s2.days);navigator.clipboard?.writeText(t).then(()=>toast('Copié, colle-le dans WhatsApp'),()=>toast('Copie refusée par le navigateur'));return}
   if(b.id=='s2Imp'){try{const t=$('#s2In').value.trim(),o=JSON.parse(t.replace(/^BRO-S2:/,''));let n=0;for(const k in o){const c=st.s2.days[k];if(/^\d{4}-\d\d-\d\d$/.test(k)&&o[k]&&Array.isArray(o[k].aut)&&(!c||(o[k].at||'')>=(c.at||''))){st.s2.days[k]=o[k];n++}}save();route();toast(n+' jours importés')}catch(x){toast('Texte non reconnu')}return}
 });
-document.addEventListener('input',e=>{const t=e.target;if(['gE','gM','gW'].includes(t.id)){const s=['gE','gM','gW'].reduce((a,i)=>a+(+$('#'+i).value||0),0);$('#gTot').textContent='Total : '+F(s)}});
+document.addEventListener('input',e=>{const t=e.target;if(['gE','gM','gW'].includes(t.id)){const s=['gE','gM','gW'].reduce((a,i)=>a+(+$('#'+i).value||0),0);$('#gTot').textContent='Total : '+F(s)}if(['gE','gM','gW','gV','gL'].includes(t.id))s2JxMsg()});
+function s2JxMsg(){const v=i=>+$('#'+i).value||0,s=v('gE')+v('gM')+v('gW'),j=v('gV')+v('gL'),bad=j>s,p=$('#gJx');p.className='note'+(bad?' down':'');p.textContent=$('#gV').value===''&&$('#gL').value===''?'':bad?'Casque + volant ('+F(j)+') dépassent la recette du jour ('+F(s)+'). Vérifie les montants.':'Autres jeux : '+F(s-j);return!bad}
 document.addEventListener('change',e=>{if(e.target.id=='gD'){st.s2g=e.target.value;location.hash='#gerant/'+e.target.value}});
 document.addEventListener('submit',e=>{const f=e.target;
   if(f.id=='s2F'){e.preventDefault();const d=$('#gD').value;if(!d)return;
+    if(!s2JxMsg()){toast('Casque + volant dépassent la recette du jour');$('#gV').focus();return}
     const aut=[...$('#gAut').children].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim()||'Autre',m:+i[1].value||0}}).filter(o=>o.m>0);
     st.s2.days[d]={esp:+$('#gE').value||0,mon:+$('#gM').value||0,wave:+$('#gW').value||0,cie:+$('#gC').value||0,aut,rem:$('#gR').value.trim(),src:'gérant',at:new Date().toISOString()};
+    if($('#gV').value!==''||$('#gL').value!==''){st.s2.days[d].vr=+$('#gV').value||0;st.s2.days[d].vol=+$('#gL').value||0}
     if(!s2Rec(st.s2.days[d])&&!st.s2.days[d].cie&&!aut.length&&!st.s2.days[d].rem)delete st.s2.days[d];
-    st.s2g=d;toast('Journée du '+fD(d)+' enregistrée');save();s2Push({a:'put',d,r:st.s2.days[d]||{esp:0,mon:0,wave:0,cie:0,aut:[],rem:''}});location.hash='#gerant/'+st.s2g;route()}
+    st.s2g=d;toast('Journée du '+fD(d)+' enregistrée');save();s2Push({a:'put',d,r:jxEnc(st.s2.days[d]||{esp:0,mon:0,wave:0,cie:0,aut:[],rem:''})});location.hash='#gerant/'+st.s2g;route()}
   if(f.id=='s2FxF'){e.preventDefault();const from=$('#s2FxM').value||today().slice(0,7);
     const items=[...$('#s2FxL').children].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim(),m:+i[1].value||0}}).filter(o=>o.n&&o.m>0);
     st.s2.fx=st.s2.fx.filter(x=>x.from!=from);st.s2.fx.push({from,items});save();s2Push({a:'fx',from,items});toast('Charges fixes enregistrées à partir de '+mLab(from))}
@@ -1407,7 +1429,7 @@ let s2St='';
 async function s2Call(o){let r;try{r=await fetch(S2_API,{method:'POST',body:JSON.stringify(Object.assign({k:s2Key()},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e){throw new Error('reseau')}const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('html')}if(!j.ok)throw new Error(j.err||'refus');return j}
 async function s2Pull(){if(!s2On()||!s2Key())return;s2St='sync';
   try{const q=st.s2q||[];for(const it of q.slice()){await s2Call(it);q.shift();st.s2q=q;save()}
-    const j=await s2Call({a:'get'});st.s2.days=j.days||{};if(j.fx&&j.fx.length)st.s2.fx=j.fx;if(j.mgr)st.s2mk=j.mgr;if(j.view)st.s2vk=j.view;st.s2role=j.role||'';if(j.r12){try{R12D=j.r12}catch(x){}}st.s2.v=9;s2St='ok '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});save();
+    const j=await s2Call({a:'get'});st.s2.days=j.days||{};Object.values(st.s2.days).forEach(jxDec);if(j.fx&&j.fx.length)st.s2.fx=j.fx;if(j.mgr)st.s2mk=j.mgr;if(j.view)st.s2vk=j.view;st.s2role=j.role||'';if(j.r12){try{R12D=j.r12}catch(x){}}st.s2.v=9;s2St='ok '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});save();
     const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))route();else{const b=$('#s2Sync');if(b)b.innerHTML=s2Badge()}}
   catch(e){s2St=['cle','html','reseau'].includes(e.message)?e.message:'off';const b=$('#s2Sync');if(b)b.innerHTML=s2Badge()}}
 function s2Push(o){if(!s2On()||!s2Key())return;s2Call(o).then(()=>{toast('Enregistré dans le Google Sheet')}).catch(()=>{(st.s2q=st.s2q||[]).push(o);save();toast('Hors ligne : envoi au prochain chargement')})}
@@ -1638,18 +1660,22 @@ function cRow(o){const s=cS(o),off=o.g=='off';
   +(off?'':'<div class="cjs"><span class="cpr p'+(PRW[o.pr]??3)+'">'+esc(o.pr||'')+'</span><select data-carst="'+o.id+'" aria-label="Statut">'+CSTAT.map(x=>'<option'+(x==s?' selected':'')+'>'+x+'</option>').join('')+'</select></div>')+'</div>'
   +'<dl class="cjd"><div><dt>Date limite</dt><dd>'+cDL(o)+'</dd></div>'+(o.l?'<div><dt>Lieu</dt><dd>'+esc(o.l)+'</dd></div>':'')+(o.d?'<div><dt>Début</dt><dd>'+esc(o.d)+'</dd></div>':'')+(o.r?'<div><dt>Rémunération</dt><dd>'+esc(o.r)+'</dd></div>':'')+(o.c?'<div class="w"><dt>Conditions clés</dt><dd>'+esc(o.c)+'</dd></div>':'')+(o.pc?'<div><dt>Pièces</dt><dd>'+esc(o.pc)+'</dd></div>':'')+(o.a?'<div class="w"><dt>Postuler</dt><dd>'+esc(o.a)+'</dd></div>':'')+'</dl>'
   +(o.n?'<p class="cjn">'+esc(o.n)+'</p>':'')+'<div class="cjf"><span>'+cLinks(o)+'</span>'+(off?'':'<input data-carn="'+o.id+'" placeholder="Ta note (relance, contact…)" value="'+esc(cN(o))+'">')+'</div></article>'}
+/* chiffres sur toutes les candidatures (offres + spontanées du tableau « candidatures préparées »), chacune comptée une fois */
+function cStats(){const S={};CAR.filter(o=>o.g!='off').forEach(o=>S[o.id]=cS(o));CKIT.forEach(k=>{if(!(k.id in S))S[k.id]=ckS(k)});
+  const n=x=>Object.values(S).filter(s=>s==x).length,ok=n('Acceptée'),ko=n('Refusée'),itv=n('Entretien');return{ok,ko,itv,sent:n('Envoyée')+itv+ok+ko}}
+const cKpis=(ok,ko,sent)=>kpi(ok,ok>1?'réussites':'réussite',sent?pct(ok/sent)+' des candidatures envoyées':'statut « Acceptée »')+kpi(ko,'refus',sent?pct(ko/sent)+' des candidatures envoyées':'statut « Refusée »');
 function vCar(){
   const f=st.carF||'tout',open=CAR.filter(cOpen),urg=open.filter(o=>{const d=cDays(o);return d!=null&&d<=7}).sort(cSort);
-  const sent=CAR.filter(o=>['Envoyée','Entretien','Acceptée'].includes(cS(o))).length,itv=CAR.filter(o=>cS(o)=='Entretien').length,dl31=open.filter(o=>{const d=cDays(o);return d!=null&&d<=16}).length;
+  const{ok,ko,itv,sent}=cStats(),dl31=open.filter(o=>{const d=cDays(o);return d!=null&&d<=16}).length;
   const head='<div class="hero"><div><h1>Carrière · candidatures</h1><p class="sub">Toutes tes offres (LinkedIn, captures, PDF, fichier OI) classées selon ta priorité : négoce agricole (Suisse d’abord), puis organisations internationales, trading, agri-finance, Afrique et finance. Statut et notes s’enregistrent sur cet appareil.</p></div></div>'
-  +'<div class="kpis">'+kpi(open.length,'offres encore ouvertes')+kpi(urg.length,'dates limites sous 7 jours')+kpi(dl31,'à boucler avant le 31/12')+kpi(sent+(itv?' · '+itv+' entretien'+(itv>1?'s':''):''),'candidatures envoyées')+'</div>';
+  +'<div class="kpis">'+kpi(open.length,'offres encore ouvertes')+kpi(urg.length,'dates limites sous 7 jours')+kpi(dl31,'à boucler avant le 31/12')+kpi(sent+(itv?' · '+itv+' entretien'+(itv>1?'s':''):''),'candidatures envoyées')+cKpis(ok,ko,sent)+'</div>';
   const u=urg.length?'<div class="card curg"><h2>À faire en premier</h2>'+urg.map(o=>'<p><b>'+esc(o.o)+'</b> · '+esc(o.p)+' — '+cDL(o)+(o.a?'<br><span class="muted">'+esc(o.a)+'</span>':'')+'</p>').join('')+'</div>':'';
   const chips='<div class="subtabs sm" role="tablist"><button data-carf="tout" aria-selected="'+(f=='tout')+'">Tout</button>'+CARG.map(([k,n])=>'<button data-carf="'+k+'" aria-selected="'+(f==k)+'">'+esc(n.split(' · ')[0])+' ('+CAR.filter(o=>o.g==k).length+')</button>').join('')+'</div>';
   const body=CARG.filter(([k])=>f=='tout'||f==k).map(([k,n,dsc],i)=>{const L=CAR.filter(o=>o.g==k).sort(cSort);
     const inner='<p class="muted">'+esc(dsc)+'</p>'+L.map(cRow).join('');
     return k=='off'&&f=='tout'?'<details class="card cgrp"><summary><h2>'+esc(n)+' ('+L.length+')</h2></summary>'+inner+'</details>':'<section class="card cgrp"><h2>'+(k=='done'||k=='off'?'':(CARG.findIndex(g=>g[0]==k)+1)+'. ')+esc(n)+' <span class="muted">('+L.length+')</span></h2>'+inner+'</section>'}).join('');
   return head+u+cSuivi()+cDocs()+chips+body+'<p class="muted">Liens « Publication LinkedIn » retrouvés le 15/12/2026 dans ta session LinkedIn. Quand le post exact n’a pas pu être identifié, « Retrouver sur LinkedIn » lance la recherche ciblée.</p>'}
-function carHome(){const open=CAR.filter(cOpen),urg=open.filter(o=>{const d=cDays(o);return d!=null&&d<=7});return['carriere','Carrière',String(open.length),'offres ouvertes'+(urg.length?', '+urg.length+' à date limite sous 7 jours':''),Math.min(1,CAR.filter(o=>['Envoyée','Entretien','Acceptée'].includes(cS(o))).length/Math.max(1,open.length))]}
+function carHome(){const open=CAR.filter(cOpen),urg=open.filter(o=>{const d=cDays(o);return d!=null&&d<=7});return['carriere','Carrière',String(open.length),'offres ouvertes'+(urg.length?', '+urg.length+' à date limite sous 7 jours':'')+' · '+cStats().ok+' réussite'+(cStats().ok>1?'s':'')+', '+cStats().ko+' refus',Math.min(1,cStats().sent/Math.max(1,open.length))]}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.carst){const c=st.car||(st.car={});(c[t.dataset.carst]||(c[t.dataset.carst]={})).s=t.value;save();route()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.carn){const c=st.car||(st.car={});(c[t.dataset.carn]||(c[t.dataset.carn]={})).n=t.value;save()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-carf]');if(b){st.carF=b.dataset.carf;save();route()}});
@@ -1687,7 +1713,7 @@ function cSuivi(){
       +'<td><select data-carst="'+k.id+'" aria-label="Statut">'+CKST.map(x=>'<option'+(x==s?' selected':'')+'>'+x+'</option>').join('')+'</select></td></tr>'};
   const grp=(m,t)=>{const L=CKIT.filter(k=>k.m==m);return '<h3>'+t+' <span class="muted">('+L.length+')</span></h3><div class="cktw"><table class="ckt"><thead><tr><th>Entreprise · poste</th><th>Envoi · destinataire</th><th>Date limite</th><th>Pièces</th><th>Action</th><th>Statut</th></tr></thead><tbody>'+L.map(row).join('')+'</tbody></table></div>'};
   return '<section class="card cgrp"><h2>Tableau de bord · candidatures préparées</h2>'
-   +'<div class="kpis">'+kpi(n,'dossiers prêts (CV + lettre)')+kpi(gm,'brouillons Gmail prêts')+kpi(env+(itv?' · '+itv+' entretien'+(itv>1?'s':''):''),'envoyées')+kpi(urg,'date limite sous 14 jours')+'</div>'
+   +'<div class="kpis">'+kpi(n,'dossiers prêts (CV + lettre)')+kpi(gm,'brouillons Gmail prêts')+kpi(env+(itv?' · '+itv+' entretien'+(itv>1?'s':''):''),'envoyées')+cKpis(CKIT.filter(k=>ckS(k)=='Acceptée').length,CKIT.filter(k=>ckS(k)=='Refusée').length,env)+kpi(urg,'date limite sous 14 jours')+'</div>'
    +'<p class="muted">Rien n’est envoyé : tu relis chaque brouillon dans Gmail et tu l’envoies toi-même, puis tu passes le statut à « Envoyée ». Les spontanées sont adressées à toi-même en attendant : remplace le destinataire par le recruteur trouvé.</p>'
    +grp('mail','Offres avec contact mail')+grp('portail','Offres à déposer sur portail')+grp('spont','Candidatures spontanées')+'</section>'}
 
@@ -1926,7 +1952,7 @@ addEventListener('hashchange',route);
 route();if(st.chrono)tickClock();
 }
 </script>
-<!--pwa--><script>window.BRO_PWA={"v": "20261219164603", "key": "bro.k", "app": "BRO'"};
+<!--pwa--><script>window.BRO_PWA={"v": "20261222132908", "key": "bro.k", "app": "BRO'"};
 /* BRO' PWA : mise à jour automatique + installation iPhone. Injecté par build_pwa.py. */
 (function(){
 var CFG=window.BRO_PWA||{},V=CFG.v||'',KEY=CFG.key||'bro.k',APP=CFG.app||"BRO'";

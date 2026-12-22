@@ -30,6 +30,7 @@ input,textarea{font:16px inherit;font-family:inherit;width:100%;min-height:46px;
 textarea{min-height:84px}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-offset:1px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bad{color:var(--bad);font-weight:600}
 .o{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 44px;gap:8px;margin-top:8px}
 button{font:600 16px inherit;font-family:inherit;min-height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.go{background:var(--or);border-color:var(--or);color:#1a0d00;font-size:17px}
@@ -63,6 +64,11 @@ td a{color:var(--red)}
     <div id="aut"></div>
     <button type="button" id="add" style="margin-top:10px">+ Ajouter une dépense</button>
   </fieldset>
+  <fieldset><legend>Casque virtuel et volant</legend>
+    <p class="note" style="margin-top:0">Dans la recette du jour, combien vient de ces deux jeux ? Ces montants sont déjà compris dans la recette, ils ne s’y ajoutent pas. Si personne n’y a joué, mets 0.</p>
+    <div class="g2"><div><label for="vr">Casque virtuel</label><input id="vr" type="number" min="0" inputmode="numeric"></div><div><label for="vol">Volant</label><input id="vol" type="number" min="0" inputmode="numeric"></div></div>
+    <p class="note" id="jx" role="status"></p>
+  </fieldset>
   <div><label for="rem">Remarque</label><textarea id="rem" placeholder="Ex. coupure d’électricité, manette en panne…"></textarea></div>
   <button class="go" id="go">Enregistrer la journée</button>
 </form>
@@ -85,25 +91,36 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearT
 const stt=t=>$('#st').textContent=t;
 async function call(o){let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({k:K},o)),headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e){throw new Error(navigator.onLine===false?'reseau':'acces')}const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('script')}if(!j.ok)throw new Error(j.err||'script');return j}
 const ERR={cle:'lien refusé (code 1)',acces:'script Google injoignable, nouvel essai automatique (code 2)',reseau:'hors ligne, nouvel essai automatique (code 3)',script:'erreur du script Google (code 4)'};
+/* Parts casque virtuel (vr) et volant (vol) : comprises dans la recette, jamais ajoutées. Elles voyagent en tête de la
+   remarque, « [Casque virtuel : 3000 F · Volant : 2000 F] … », pour rester lisibles dans le Google Sheet sans toucher à son script.
+   Champs absents = journée sans répartition. Même code dans gerant.html et src/s2.js. */
+const jxRe=/^\s*\[\s*casque[^:\d\]]*:?\s*([\d\s]*)F?\s*[·,;|-]\s*volant[^:\d\]]*:?\s*([\d\s]*)F?\s*\]\s*/i;
+const jxNum=x=>+String(x).replace(/\s/g,'')||0;
+const jxHas=r=>!!r&&(r.vr!=null||r.vol!=null);
+const jxDec=r=>{const m=String(r.rem||'').match(jxRe);if(m){r.vr=jxNum(m[1]);r.vol=jxNum(m[2]);r.rem=r.rem.slice(m[0].length)}return r};
+const jxEnc=r=>{const o=Object.assign({},r);delete o.vr;delete o.vol;if(jxHas(r))o.rem=('[Casque virtuel : '+(+r.vr||0)+' F · Volant : '+(+r.vol||0)+' F] '+(r.rem||'')).trim();return o};
+const jxMsg=()=>{const v=i=>+$('#'+i).value||0,s=v('esp')+v('mon')+v('wave'),j=v('vr')+v('vol'),bad=j>s,p=$('#jx');p.className='note'+(bad?' bad':'');p.textContent=$('#vr').value===''&&$('#vol').value===''?'':bad?'Casque + volant ('+F(j)+') dépassent la recette du jour ('+F(s)+'). Vérifie les montants.':'Autres jeux : '+F(s-j);return!bad};
 const row=(n='',v='')=>'<div class="o"><input aria-label="Nom de la dépense" placeholder="Nom (ex. réparation manette)" value="'+esc(n)+'"><input aria-label="Montant" type="number" min="0" inputmode="numeric" placeholder="Montant" value="'+esc(v)+'"><button type="button" class="x" aria-label="Retirer">×</button></div>';
 const sum=()=>$('#tot').textContent='Total : '+F(['esp','mon','wave'].reduce((a,i)=>a+(+$('#'+i).value||0),0));
 let dirty=false;
-function load(d){dirty=false;const r=days[d]||{};$('#d').value=d;['esp','mon','wave','cie'].forEach(k=>$('#'+k).value=r[k]||'');$('#rem').value=r.rem||'';$('#aut').innerHTML=(r.aut||[]).map(o=>row(o.n,o.m)).join('');
-  $('#dn').textContent=J[pd(d).getDay()]+(pd(d).getDay()==1?' : jour de fermeture habituel, tu peux quand même saisir si la salle a ouvert.':'')+(days[d]?' · déjà saisi, tu modifies la saisie.':'');sum()}
+function load(d){dirty=false;const r=days[d]||{};$('#d').value=d;['esp','mon','wave','cie'].forEach(k=>$('#'+k).value=r[k]||'');['vr','vol'].forEach(k=>$('#'+k).value=r[k]??'');$('#rem').value=r.rem||'';$('#aut').innerHTML=(r.aut||[]).map(o=>row(o.n,o.m)).join('');
+  $('#dn').textContent=J[pd(d).getDay()]+(pd(d).getDay()==1?' : jour de fermeture habituel, tu peux quand même saisir si la salle a ouvert.':'')+(days[d]?' · déjà saisi, tu modifies la saisie.':'');sum();jxMsg()}
 function list(){const k=Object.keys(days).sort().reverse().slice(0,10);$('#last').innerHTML=k.length?k.map(d=>{const r=days[d];return'<tr><td><a href="#" data-d="'+d+'">'+jl(d)+'</a></td><td class="n">'+F((+r.esp||0)+(+r.mon||0)+(+r.wave||0))+'</td></tr>'}).join(''):'<tr><td class="note">Aucune saisie.</td></tr>';
   $('#q').textContent=queue.length?queue.length+' journée(s) en attente d’envoi : elles partiront dès que le réseau revient.':''}
 async function flush(){while(queue.length){await call(queue[0]);queue.shift();ls.set('s2.q',queue)}}
 async function sync(){if(!K){$('#noKey').hidden=false;stt('lien incomplet');return}stt('connexion…');
-  try{await flush();const j=await call({a:'get'});days=Object.assign({},j.days);ls.set('s2.days',days);stt('connecté');list();if(!dirty)load($('#d').value||today())}
+  try{await flush();const j=await call({a:'get'});days=Object.assign({},j.days);Object.values(days).forEach(jxDec);ls.set('s2.days',days);stt('connecté');list();if(!dirty)load($('#d').value||today())}
   catch(e){stt(ERR[e.message]||'erreur : '+e.message);if(e.message=='cle')$('#noKey').hidden=false;list()}}
-document.addEventListener('input',e=>{dirty=true;if(['esp','mon','wave'].includes(e.target.id))sum()});
+document.addEventListener('input',e=>{dirty=true;if(['esp','mon','wave'].includes(e.target.id))sum();if(['esp','mon','wave','vr','vol'].includes(e.target.id))jxMsg()});
 $('#d').addEventListener('change',e=>{load(e.target.value)});
 document.addEventListener('click',e=>{const t=e.target;if(t.id=='add'){$('#aut').insertAdjacentHTML('beforeend',row());$('#aut').lastElementChild.querySelector('input').focus()}
   else if(t.classList.contains('x')){t.parentElement.remove();dirty=true}else if(t.dataset.d){e.preventDefault();load(t.dataset.d);scrollTo({top:0,behavior:'smooth'})}});
 $('#f').addEventListener('submit',async e=>{e.preventDefault();const d=$('#d').value;if(!d)return;
+  if(!jxMsg()){toast('Casque + volant dépassent la recette du jour');$('#vr').focus();return}
   const aut=[...$('#aut').children].map(r=>{const i=r.querySelectorAll('input');return{n:i[0].value.trim()||'Autre',m:+i[1].value||0}}).filter(o=>o.m>0);
   const r={esp:+$('#esp').value||0,mon:+$('#mon').value||0,wave:+$('#wave').value||0,cie:+$('#cie').value||0,aut,rem:$('#rem').value.trim()};
-  days[d]=r;ls.set('s2.days',days);const o={a:'put',d,r};$('#go').disabled=true;
+  if($('#vr').value!==''||$('#vol').value!==''){r.vr=+$('#vr').value||0;r.vol=+$('#vol').value||0}
+  days[d]=r;ls.set('s2.days',days);const o={a:'put',d,r:jxEnc(r)};$('#go').disabled=true;
   try{await flush();await call(o);toast('Journée du '+jl(d)+' envoyée ✓');stt('connecté')}
   catch(x){if(x.message=='cle'){toast('Lien refusé : demande un nouveau lien');stt(ERR.cle)}else{queue.push(o);ls.set('s2.q',queue);toast('Journée gardée sur le téléphone, envoi impossible pour l’instant : '+(ERR[x.message]||x.message));stt(ERR[x.message]||x.message)}}
   $('#go').disabled=false;list();load(d)});
@@ -114,7 +131,7 @@ setInterval(()=>{if(queue.length||!document.hidden)sync()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 }
 </script>
-<!--pwa--><script>window.BRO_PWA={"v": "20261219164603", "key": "s2.k", "app": "Salle 2"};
+<!--pwa--><script>window.BRO_PWA={"v": "20261222132908", "key": "s2.k", "app": "Salle 2"};
 /* BRO' PWA : mise à jour automatique + installation iPhone. Injecté par build_pwa.py. */
 (function(){
 var CFG=window.BRO_PWA||{},V=CFG.v||'',KEY=CFG.key||'bro.k',APP=CFG.app||"BRO'";
