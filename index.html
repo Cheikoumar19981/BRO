@@ -214,6 +214,19 @@ a.btn.s2a{display:inline-flex;align-items:center;text-decoration:none}
 body[data-tab=business] .up,body[data-tab=saisie] .up{color:#1d7a46}
 body[data-tab=business] .down,body[data-tab=saisie] .down{color:#b3261e}
 body.viewer .role{display:none!important}
+.s2ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr));gap:14px}
+.s2mc{border:1px solid var(--line);border-radius:14px;padding:14px}
+.s2mc h3{margin:0 0 10px;font-size:18px}.s2mc h3::first-letter{text-transform:uppercase}
+.s2mc h4{margin:14px 0 6px;font-size:14px;color:var(--mut);font-weight:600}
+.s2mg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.s2mt,.s2ml>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.s2mt small,.s2ml small{font-size:12.5px;color:var(--ink)}.s2mt span,.s2ml span{font-size:12px;color:var(--ink);opacity:.8}
+.s2mt b{font-size:19px;line-height:1.2}
+.s2mt.in{background:color-mix(in srgb,var(--good) 32%,var(--card))}.s2mt.out{background:color-mix(in srgb,var(--or) 32%,var(--card))}
+.s2mt.win,.s2mt.lose{grid-column:1/-1}.s2mt.win b,.s2mt.lose b{font-size:26px}
+.s2mt.win{background:color-mix(in srgb,var(--good) 60%,var(--card))}.s2mt.lose{background:color-mix(in srgb,var(--or) 60%,var(--card))}
+.s2mb{display:grid;gap:3px;margin-top:10px}.s2mb i{display:block;height:9px;border-radius:0 4px 4px 0;min-width:2px}.s2mb .in{background:var(--good)}.s2mb .out{background:var(--or)}
+.s2ml{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.2em,1fr));gap:5px}.s2ml b{font-size:15px}
 
 .cjob{border-top:1px solid var(--line);padding:14px 0}
 .cjob:first-of-type{border-top:0}
@@ -1309,11 +1322,32 @@ function s2Chart(R,seuil){
   g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Y(seuil)+'" y2="'+Y(seuil)+'" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="'+(W-m.r)+'" y="'+(Y(seuil)-5)+'" text-anchor="end" style="fill:var(--ink)">seuil '+F(seuil)+'</text>';
   return'<div class="legend"><span><i style="background:var(--good)"></i>Jour au-dessus du seuil</span><span><i style="background:var(--or)"></i>Jour sous le seuil</span><span><i style="background:var(--blue);height:3px"></i>Moyenne des 7 derniers jours</span></div><div class="scroll"><svg class="s2c" viewBox="0 0 '+W+' '+H+'" style="width:'+W+'px;max-width:none;height:'+H+'px" role="img" aria-label="Recettes journalières">'+g+'</svg></div>';
 }
+// milliers avec une décimale, sans arrondir vers le haut : 9 700 F s'affiche « 9,7 k » et non « 10 k », pour rester cohérent avec le seuil
+const k1=n=>{const v=Math.floor(Math.abs(n)/100)/10;return(n<0?'−':'')+String(v).replace('.',',')+' k'};
+/* ---- bilan visuel d'un mois : recettes, dépenses, marge et grandes lignes de dépenses ---- */
+function s2Lines(mo){ // regroupe charges fixes, CIE et autres dépenses ; les petites lignes (< 5 000 F) sont réunies
+  const T=s2FxTot(mo.m),r=T?mo.fx/T:0,L=s2FxAt(mo.m).map(i=>({n:i.n,v:i.m*r}));if(mo.cie)L.push({n:'Électricité (CIE)',v:mo.cie});
+  const by={};mo.R.forEach(x=>x.r.aut.forEach(o=>{if(!s2IsFix(o.n,mo.m)){const k=norm(o.n);(by[k]=by[k]||{n:o.n,v:0}).v+=+o.m||0}}));L.push(...Object.values(by));
+  const big=L.filter(x=>x.v>=5000).sort((a,b)=>b.v-a.v),sm=L.filter(x=>x.v>0&&x.v<5000);
+  if(sm.length)big.push({n:sm.length>1?'Petites dépenses':sm[0].n,v:sm.reduce((a,x)=>a+x.v,0),t:sm.map(x=>x.n+' '+F(x.v)).join(', ')});return big;
+}
+function s2MonthCard(mo,mx){
+  const dep=mo.var+mo.fx,cur=mo.m==today().slice(0,7),ok=mo.res>=0,L=s2Lines(mo),lm=Math.max(1,...L.map(x=>x.v)),w=v=>(v/mx*100).toFixed(1)+'%';
+  const tile=(c,l,v,s)=>'<div class="s2mt '+c+'"><small>'+l+'</small><b>'+v+'</b><span>'+s+'</span></div>';
+  return'<section class="s2mc"><h3>'+mLab(mo.m)+(cur?' <span class="tag">en cours, au '+pd(today()).getDate()+'</span>':'')+'</h3>'
+  +'<div class="s2mg">'+tile('in','Recettes',F(mo.rec),mo.n+' jours saisis')+tile('out','Dépenses',F(dep),mo.rec?pct(dep/mo.rec)+' des recettes':'')+tile(ok?'win':'lose','Marge',sgn(mo.res),(ok?'▲ bénéfice':'▼ déficit')+(mo.rec?', '+(ok?'':'−')+pct(Math.abs(mo.res)/mo.rec):''))+'</div>'
+  +'<div class="s2mb" aria-hidden="true"><i class="in" style="width:'+w(mo.rec)+'"></i><i class="out" style="width:'+w(dep)+'"></i></div>'
+  +'<h4>Grandes lignes de dépenses</h4><div class="s2ml">'+L.map(x=>'<div style="background:color-mix(in srgb,var(--or) '+Math.round(12+48*x.v/lm)+'%,var(--card))" title="'+esc(x.t||x.n+' : '+F(x.v))+'"><small>'+esc(x.n)+'</small><b>'+F(x.v)+'</b><span>'+pct(dep?x.v/dep:0)+'</span></div>').join('')+'</div></section>';
+}
+function s2MonthsCard(a){
+  const M=a.M.slice().reverse(),mx=Math.max(1,...M.map(m=>Math.max(m.rec,m.var+m.fx)));if(!M.length)return'';
+  return'<div class="card"><h2>Recettes, dépenses et marge de chaque mois</h2><div class="s2ms">'+M.map(m=>s2MonthCard(m,mx)).join('')+'</div><p class="note">Barre verte : recettes. Barre orange : dépenses, à la même échelle pour tous les mois. Les dépenses réunissent les charges fixes, l’électricité et les autres dépenses. Pour le mois en cours, les charges fixes sont comptées au prorata des jours écoulés. Plus une case est foncée, plus la dépense pèse.</p></div>';
+}
 function s2Cal(mo,seuil){
   const first=(wd(mo.m+'-01')+6)%7,cells=[];for(let i=0;i<first;i++)cells.push('<div></div>');
   const mx=Math.max(1,...mo.R.map(x=>x.rec));
   for(let i=1;i<=dim(mo.m);i++){const d=mo.m+'-'+pad(i),x=mo.R.find(y=>y.d==d),cl=wd(d)==st.s2.closed;
-    cells.push('<div class="s2d'+(x?'':cl?' cl':' na')+'"'+(x?' style="background:color-mix(in srgb,'+(x.rec>=seuil?'var(--good)':'var(--or)')+' '+Math.round(15+70*x.rec/mx)+'%,var(--card))" title="'+esc(jLab(d)+' : '+F(x.rec))+'"':'')+'><small>'+i+'</small>'+(x?'<b>'+kF(x.rec)+'</b>':cl?'<i>fermé</i>':'')+(x&&x.r.rem?'<em title="'+esc(x.r.rem)+'">!</em>':'')+'</div>')}
+    cells.push('<div class="s2d'+(x?'':cl?' cl':' na')+'"'+(x?' style="background:color-mix(in srgb,'+(x.rec>=seuil?'var(--good)':'var(--or)')+' '+Math.round(15+70*x.rec/mx)+'%,var(--card))" title="'+esc(jLab(d)+' : '+F(x.rec))+'"':'')+'><small>'+i+'</small>'+(x?'<b>'+k1(x.rec)+'</b>':cl?'<i>fermé</i>':'')+(x&&x.r.rem?'<em title="'+esc(x.r.rem)+'">!</em>':'')+'</div>')}
   return'<div class="s2cal">'+['lun','mar','mer','jeu','ven','sam','dim'].map(j=>'<span>'+j+'</span>').join('')+cells.join('')+'</div>';
 }
 function vS2(){
@@ -1354,7 +1388,7 @@ function vS2(){
     +'<h2 style="margin-top:18px">Mode de paiement</h2>'+donut(mix.map(([n,v,c])=>[n,v,c,F(v)+' · '+pct(a.rec?v/a.rec:0)]),kF(a.rec)+'F','de recettes')+'</div></div>';
   const tb='<div class="g2"><div class="card"><h2>Les 5 meilleurs jours</h2><table class="s2t">'+days.slice(0,5).map((x,i)=>'<tr><td>'+(i+1)+'.</td><td>'+jLab(x.d)+'</td><td class="n up">'+F(x.rec)+'</td></tr>').join('')+'</table></div><div class="card"><h2>Les 5 jours les plus faibles</h2><table class="s2t">'+days.slice(-5).reverse().map((x,i)=>'<tr><td>'+(i+1)+'.</td><td>'+jLab(x.d)+(x.r.rem?' <span class="tag" title="'+esc(x.r.rem)+'">remarque</span>':'')+'</td><td class="n down">'+F(x.rec)+'</td></tr>').join('')+'</table></div></div>';
   const mtabs='<div class="subtabs sm">'+M.map(m=>'<button data-s2m="'+m.m+'" aria-selected="'+(m.m==sel.m)+'">'+mLab(m.m)+(m.has?'':' · en attente')+'</button>').join('')+'</div>';
-  const det=sel.has?'<div class="g2"><div class="card"><h2>Calendrier, '+mLab(sel.m)+'</h2>'+s2Cal(sel,a.seuil)+'<p class="note">Vert : au-dessus du seuil. Orange : en dessous. Gris hachuré : jour ouvert sans saisie. « ! » : le gérant a laissé une remarque.</p></div>'
+  const det=sel.has?'<div class="g2"><div class="card"><h2>Calendrier, '+mLab(sel.m)+'</h2>'+s2Cal(sel,a.seuil)+'<p class="note"><b>Seuil de rentabilité : '+F(a.seuil)+' par jour.</b> Vert : recette égale ou supérieure au seuil. Orange : en dessous. Gris hachuré : jour ouvert sans saisie. « ! » : le gérant a laissé une remarque.</p></div>'
     +'<div class="card"><h2>Synthèse, '+mLab(sel.m)+'</h2><table class="s2t"><tr><td>Recettes</td><td class="n">'+F(sel.rec)+'</td></tr><tr><td>Dépenses CIE</td><td class="n">−'+F(sel.cie)+'</td></tr><tr><td>Autres dépenses</td><td class="n">−'+F(sel.aut)+'</td></tr><tr><td>Charges fixes</td><td class="n">−'+F(sel.fx)+'</td></tr><tr class="tot"><td>Résultat du mois</td><td class="n '+(sel.res>=0?'up':'down')+'">'+sgn(sel.res)+'</td></tr><tr><td>Jours saisis</td><td class="n">'+sel.n+' sur '+sel.od+' jours d’ouverture</td></tr><tr><td>Moyenne par jour</td><td class="n">'+F(sel.avg)+'</td></tr></table></div></div>'
     +'<div class="card"><h2>Recettes journalières, '+mLab(sel.m)+'</h2><div class="scroll"><table class="s2t"><thead><tr><th>Jour</th><th class="n">Espèces</th><th class="n">Monnaie</th><th class="n">Wave</th><th class="n">Recette</th><th class="n">Casque virtuel</th><th class="n">Volant</th><th class="n">CIE</th><th>Autres dépenses</th><th class="n">Net du jour</th><th>Remarque</th><th class="ed"></th></tr></thead><tbody>'
     +sel.R.map(x=>'<tr><td>'+jLab(x.d)+'</td><td class="n">'+F(x.r.esp||0)+'</td><td class="n">'+F(x.r.mon||0)+'</td><td class="n">'+F(x.r.wave||0)+'</td><td class="n"><b>'+F(x.rec)+'</b></td>'+[x.r.vr,x.r.vol].map(v=>'<td class="n">'+(jxHas(x.r)?F(v||0)+(x.rec?' <small class="muted">'+pct((v||0)/x.rec)+'</small>':''):'<span class="muted">–</span>')+'</td>').join('')+'<td class="n">'+(x.r.cie?'−'+F(x.r.cie):'')+'</td><td>'+x.r.aut.map(o=>esc(o.n)+' −'+F(o.m)+(s2IsFix(o.n,x.m)?' <span class="tag">charge fixe</span>':'')).join('<br>')+'</td><td class="n '+(x.net>=0?'up':'down')+'">'+sgn(x.net)+'</td><td>'+esc(x.r.rem||'')+(x.r.src=='gérant'?' <span class="tag">gérant</span>':'')+'</td><td class="ed"><a class="btn sm" href="#gerant/'+x.d+'">Modifier</a></td></tr>').join('')
@@ -1364,7 +1398,7 @@ function vS2(){
   const fxc='<div class="card ed"><h2>Charges fixes mensuelles</h2><form id="s2FxF"><div id="s2FxL">'+fxI.map(i=>'<div class="s2o"><input aria-label="Charge" value="'+esc(i.n)+'"><input aria-label="Montant" type="number" min="0" inputmode="numeric" value="'+i.m+'"><button type="button" class="sm" data-s2del="1" aria-label="Retirer">×</button></div>').join('')+'</div><div class="row" style="margin-top:8px"><button type="button" class="sm" data-s2addfx="1">+ Ajouter une charge</button><label class="muted" for="s2FxM">à partir de</label><input id="s2FxM" type="month" value="'+today().slice(0,7)+'" style="width:auto"><button class="pri">Enregistrer</button></div></form><p class="note">Un changement s’applique à partir du mois choisi, les mois passés gardent leurs montants. Total actuel : '+F(a.fxM)+' par mois.</p></div>';
   const rem=a.R.filter(x=>x.r.rem);
   const remc='<div class="card"><h2>Remarques du gérant</h2>'+(rem.length?'<ul class="s2l">'+rem.slice().reverse().map(x=>'<li><b>'+jLab(x.d)+'</b> : '+esc(x.r.rem)+'</li>').join('')+'</ul>':'<p class="muted">Aucune remarque.</p>')+'</div>';
-  return head+'<p id="s2Sync">'+s2Badge()+'</p>'+k+decide+pf+chart+s2JxCard(a)+mt+wk+tb+'<h2 style="margin-top:8px">Détail par mois</h2>'+mtabs+det+'<div class="g2">'+remc+fxc+'</div>'
+  return head+'<p id="s2Sync">'+s2Badge()+'</p>'+k+s2MonthsCard(a)+decide+pf+chart+s2JxCard(a)+mt+wk+tb+'<h2 style="margin-top:8px">Détail par mois</h2>'+mtabs+det+'<div class="g2">'+remc+fxc+'</div>'
    +'<div class="card ed"><h2>Lien gérant</h2><p class="muted">'+(s2On()?'Le lien ouvre une page à part qui ne contient que le formulaire de saisie. Chaque journée enregistrée arrive dans le Google Sheet, puis ici.':'Le lien ouvre uniquement le formulaire de saisie, sans les autres onglets. Dans cette version, la saisie reste enregistrée dans le téléphone où elle est faite.')+'</p><div class="row"><button id="s2Exp">Copier les données salle 2</button><button id="s2Imp">Coller des données reçues du gérant</button></div><textarea id="s2In" rows="3" placeholder="Colle ici le texte envoyé par le gérant, puis clique sur « Coller des données »" style="width:100%;margin-top:8px"></textarea></div>';
 }
 /* ---- formulaire du gérant ---- */
@@ -1960,7 +1994,7 @@ addEventListener('hashchange',route);
 route();if(st.chrono)tickClock();
 }
 </script>
-<!--pwa--><script>window.BRO_PWA={"v": "20261224064557", "key": "bro.k", "app": "BRO'"};
+<!--pwa--><script>window.BRO_PWA={"v": "20261228133758", "key": "bro.k", "app": "BRO'"};
 /* BRO' PWA : mise à jour automatique + installation iPhone. Injecté par build_pwa.py. */
 (function(){
 var CFG=window.BRO_PWA||{},V=CFG.v||'',KEY=CFG.key||'bro.k',APP=CFG.app||"BRO'";
